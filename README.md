@@ -1,56 +1,95 @@
-# Welcome to your Expo app 👋
+# NextNet+ 6.0.0
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Share your Android phone's mobile data with any device, no root and no account. 6.0.0 ships the **Wi-Fi Direct Hotspot**. The phone becomes a Wi-Fi Direct group owner and runs a local HTTP/HTTPS proxy that guests use to reach the internet.
 
-## Get started
-
-1. Install dependencies
-
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```
+ laptop / tablet / TV ──Wi-Fi Direct──▶ phone 192.168.49.1 ──proxy :8000──▶ mobile data ──▶ internet
+           (proxy or PAC: http://192.168.49.1:8000)
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+It works as a drop-in for devices already set up for PdaNet 5.x: same subnet, port 8000 and PAC URL. NextNet+ is an independent project and is not affiliated with June Fabrics or PdaNet.
 
-### Other setup steps
+## Features (6.0.0)
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+**Hotspot**
+- One switch starts the hotspot and shows everything a guest needs: Wi-Fi name, password, the proxy address, and the automatic-proxy (PAC) URL. Each has a copy button.
+- A Wi-Fi join QR code, so guests don't have to type the password.
+- You can change the network name, password and band (2.4 GHz, 5 GHz or Auto).
 
-## Learn more
+**While it runs**
+- The device list shows each device's type, IP, upload/download and active connections, with live throughput and uptime.
+- The idle timer can turn the hotspot off after 2, 10 or 60 minutes without devices, or never.
+- You can choose IPv4-first or IPv6-first, and change the proxy port.
+- A foreground notification has a Stop action. The hotspot keeps working with the screen off, and recovers if Android drops the Wi-Fi Direct group.
 
-To learn more about developing your project with Expo, look at the following resources:
+**Setup and automation**
+- Step-by-step connection guides for iPhone/iPad, Mac, Windows, Android, Chromebook and Linux, filled in with your live values.
+- Deep links: `nextnet://start` and `nextnet://stop`.
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+**Privacy**
+- No login, no ads, no tracking. Everything is stored on the device.
 
-## Join the community
+See [ROADMAP.md](ROADMAP.md) for 6.0.1+ (USB Tether, client mode, Bluetooth, and more).
 
-Join our community of developers creating universal apps.
+## Architecture
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+Domain-driven, functional (factories and closures, no classes in TS), and hexagonal:
+
+```
+src/
+  app/              expo-router screens (thin: compose UI + state)
+  core/             shared kernel: Result, Brand, formatting, app identity
+  domain/           pure business rules, no React/Expo imports
+    tethering/      Session state machine, clients & traffic, errors→remedies, TetherTransport port, catalog
+    wifi-direct/    NetworkName / Passphrase value objects, HotspotConfig, join QR payload
+    proxy/          ProxyPort, idle timer, IP priority, PAC URL
+  application/      use cases: makeStartTethering / makeStopTethering (validate → permissions → transport)
+  infrastructure/   adapters: native transport + mappers (anti-corruption), registry, permissions, KV storage
+  state/            Jotai atoms: persisted settings, per-transport session/stats atoms, action atoms
+  ui/               Expo UI (Jetpack Compose) components, strings, icons, hooks
+  composition.ts    composition root: the only file that knows concrete adapters
+modules/tether/     local Expo module (Kotlin)
+  proxy/            pure-JVM HTTP/HTTPS proxy engine + client registry (unit tested)
+  wifidirect/       WifiP2pManager group owner: create / observe / recover / remove
+  core/             runtime state (StateFlow), notifications, locks
+  TetherService     foreground service: lifecycle under a mutex, idle timer, stats ticker
+  TetherModule      JS API: startWifiDirect, stop, getState/getStats, events
+```
+
+**Patterns:**
+- Ports and adapters (`TetherTransport`), strategy and registry (one adapter per transport).
+- A state machine as a discriminated union (`Session`).
+- Observer: native events feed Jotai `onMount`.
+- Smart constructors and branded value objects, `Result` instead of exceptions, and dependency injection through closures.
+- One atom factory (`createTransportAtoms`) that every transport reuses.
+
+## Develop
+
+Requirements: Node 22+, JDK 17, Android SDK (compileSdk 37), and a device with Android 10 or later.
+
+```bash
+npm install
+npx expo prebuild -p android
+npx expo run:android            # debug build + Metro
+```
+
+Checks:
+
+```bash
+npx tsc --noEmit && npx expo lint
+npm test                                                 # domain + mapper tests (Jest)
+cd android && ./gradlew :tether:testDebugUnitTest        # proxy engine tests (JVM)
+```
+
+Release APK: `cd android && ./gradlew assembleRelease`, or in the cloud with `eas build -p android --profile preview`.
+
+## How guests connect
+
+1. Join the Wi-Fi network shown in the app, or scan the QR code.
+2. Set the device's proxy to **Automatic** with `http://192.168.49.1:8000`, or **Manual** `192.168.49.1` port `8000`.
+
+Browsers and most apps follow the system proxy. Apps that ignore it, such as some games and VPNs, need the client mode planned for 6.0.2.
+
+## License
+
+MIT

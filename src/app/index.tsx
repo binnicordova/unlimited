@@ -1,98 +1,72 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Icon, IconButton } from '@expo/ui/jetpack-compose';
+import { router } from 'expo-router';
+import { useAtomValue } from 'jotai';
 
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
-
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
-  }
-  if (Device.isDevice) {
-    return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
-      </ThemedText>
-    );
-  }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
-  return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
-  );
-}
+import { container } from '@/composition';
+import { APP_INFO } from '@/core/app-info';
+import { formatBytes } from '@/core/format';
+import { TRANSPORT_CATALOG } from '@/domain/tethering/transport';
+import { usageAtom } from '@/state/settings';
+import { Hint, NavRow, Section } from '@/ui/components/rows';
+import { Screen } from '@/ui/components/screen';
+import { DevicesSection, TrafficSection } from '@/ui/hotspot/devices-section';
+import { HotspotCard } from '@/ui/hotspot/hotspot-card';
+import { ErrorNotice, StopNotice } from '@/ui/hotspot/notices';
+import { HotspotRestartRow } from '@/ui/hotspot/restart-row';
+import { icons, transportIcon } from '@/ui/icons';
+import { t } from '@/ui/strings';
 
 export default function HomeScreen() {
+  const usage = useAtomValue(usageAtom);
+  const upcoming = TRANSPORT_CATALOG.filter((item) => !container.registry.kinds().some((k) => k === item.kind));
+
   return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
-          </ThemedText>
-        </ThemedView>
-
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
-
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
+    <Screen
+      title={APP_INFO.name}
+      actions={
+        <>
+          <IconButton onClick={() => router.push('/connect')}>
+            <Icon source={icons.help} contentDescription={t.connect.title} />
+          </IconButton>
+          <IconButton onClick={() => router.push('/about')}>
+            <Icon source={icons.info} contentDescription={t.about.title} />
+          </IconButton>
+        </>
+      }>
+      <ErrorNotice />
+      <StopNotice />
+      <HotspotRestartRow />
+      <HotspotCard />
+      <TrafficSection />
+      <DevicesSection />
+      <Section>
+        <NavRow
+          icon={icons.settings}
+          title={t.home.settingsRow}
+          subtitle={t.home.settingsRowHint}
+          onPress={() => router.push('/settings')}
+        />
+        <NavRow
+          icon={icons.devices}
+          title={t.home.connectRow}
+          subtitle={t.home.connectRowHint}
+          onPress={() => router.push('/connect')}
+        />
+      </Section>
+      <Section title={t.home.comingNext}>
+        {upcoming.map((item) => (
+          <NavRow
+            key={item.kind}
+            icon={transportIcon[item.kind]}
+            title={item.title}
+            subtitle={`${item.summary} · ${t.home.planned(item.release)}`}
+            enabled={false}
           />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
-        </ThemedView>
-
-        {Platform.OS === 'web' && <WebBadge />}
-      </SafeAreaView>
-    </ThemedView>
+        ))}
+      </Section>
+      {usage.sessions > 0 ? (
+        <Hint>{t.home.lifetime(formatBytes(usage.bytesDown + usage.bytesUp), usage.sessions)}</Hint>
+      ) : null}
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: 'center',
-    flexDirection: 'row',
-  },
-  safeArea: {
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
-    maxWidth: MaxContentWidth,
-  },
-  heroSection: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
-  },
-  title: {
-    textAlign: 'center',
-  },
-  code: {
-    textTransform: 'uppercase',
-  },
-  stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
-  },
-});

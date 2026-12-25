@@ -1,3 +1,22 @@
+# NextNet+ — agent guide
+
+Android-first Expo SDK 58 app that shares mobile data over a Wi-Fi Direct group + local HTTP/HTTPS proxy.
+Read README.md (architecture) and ROADMAP.md (release plan) first.
+
+## Architecture rules
+
+- DDD layers under `src/`: `domain` (pure, no React/Expo imports) → `application` (use cases) → `infrastructure` (adapters) → `state` (Jotai) → `ui` / `app` (screens). Dependencies point inward only.
+- Functions, not classes: factories + closures (`makeStartTethering(deps)`), discriminated unions, `Result` for expected failures, branded value objects via smart constructors (`parseNetworkName`).
+- New connection-sharing methods are new adapters of the `TetherTransport` port (`src/domain/tethering/ports.ts`), registered in `src/composition.ts` — the only file that knows concrete adapters. Reuse `createTransportAtoms` for their state.
+- Persisted state uses `persistedAtom` (`src/infrastructure/storage/persisted-atom.ts`, SQLite KV); version the key when the shape changes.
+- All copy lives in `src/ui/strings.ts`; product identity in `src/core/app-info.ts` + `app.json`.
+- Native code lives in `modules/tether` (Kotlin). The proxy engine (`proxy/`) must stay pure JVM and covered by `ProxyServerTest`.
+- Never remove a Wi-Fi Direct group this app did not create, and bind the proxy port before touching Wi-Fi Direct.
+
+## Checks before done
+
+`npm run check` (tsc + lint + jest) and `npm run test:native` (JVM proxy tests, after `npx expo prebuild -p android`).
+
 This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
 
 ## Expo has changed — do not trust your training data
@@ -66,7 +85,11 @@ For work on Expo apps or Expo Services, start with the `expo-overview` skill. If
 
 ## Package skills
 
-No package skills are available.
+Before using or modifying a package listed below, read its relevant skill for package-specific guidance.
+
+| Package | Skill | Read |
+| --- | --- | --- |
+| expo-sqlite | expo-sqlite | [node_modules/expo-sqlite/skills/expo-sqlite/SKILL.md](node_modules/expo-sqlite/skills/expo-sqlite/SKILL.md) |
 
 Run `npx @expo/agent-cli skills:sync` after changing dependencies to refresh this index. Run `npx @expo/agent-cli skills:list` to see available package skills.
 
