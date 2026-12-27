@@ -20,26 +20,27 @@ class TetherNotifications(private val service: Service, private val stopIntent: 
 
   init {
     manager.createNotificationChannel(
-      NotificationChannel(CHANNEL_ID, "Hotspot status", NotificationManager.IMPORTANCE_LOW).apply {
-        description = "Shows while the Wi-Fi Direct hotspot is sharing your connection"
+      NotificationChannel(CHANNEL_ID, service.getString(R.string.tether_channel_name), NotificationManager.IMPORTANCE_LOW).apply {
+        description = service.getString(R.string.tether_channel_description)
         setShowBadge(false)
       },
     )
   }
 
   fun starting(networkName: String): Notification =
-    base().setContentTitle("Starting Wi-Fi Direct hotspot…").setContentText(networkName).build()
+    base().setContentTitle(service.getString(R.string.tether_starting)).setContentText(networkName).build()
 
   fun running(group: GroupInfo, proxyPort: Int, stats: TetherStats): Notification {
     val devices = maxOf(stats.joinedDevices.size, stats.clients.count { it.activeConnections > 0 })
-    val title = when (devices) {
-      0 -> "Hotspot on · waiting for devices"
-      1 -> "Hotspot on · 1 device"
-      else -> "Hotspot on · $devices devices"
+    val title = if (devices == 0) {
+      service.getString(R.string.tether_running_waiting)
+    } else {
+      service.resources.getQuantityString(R.plurals.tether_running_devices, devices, devices)
     }
     val traffic = "↓ ${formatBytes(stats.bytesDown)}  ↑ ${formatBytes(stats.bytesUp)}"
-    val details = "Wi-Fi: ${group.networkName}\nPassword: ${group.passphrase}\n" +
-      "Proxy: ${group.ownerAddress}:$proxyPort\n$traffic"
+    val details = service.getString(
+      R.string.tether_details, group.networkName, group.passphrase, "${group.ownerAddress}:$proxyPort", traffic,
+    )
     val public = base().setContentTitle(title).setContentText(traffic).build()
     return base()
       .setContentTitle(title)
@@ -65,7 +66,7 @@ class TetherNotifications(private val service: Service, private val stopIntent: 
       .setShowWhen(false)
       .setCategory(Notification.CATEGORY_SERVICE)
       .setContentIntent(content)
-      .addAction(Notification.Action.Builder(null, "Stop", stopIntent).build())
+      .addAction(Notification.Action.Builder(null, service.getString(R.string.tether_stop), stopIntent).build())
       .apply {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
           setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)

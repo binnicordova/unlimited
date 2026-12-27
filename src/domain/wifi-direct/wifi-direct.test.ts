@@ -33,10 +33,10 @@ describe('network name', () => {
   });
 
   it('generates valid names from a device label', () => {
-    const name = generateNetworkName('SM-A266M', 'NextNet', sequence());
-    expect(name).toBe('DIRECT-AB-SM-A266M-NextNet');
+    const name = generateNetworkName('SM-A266M', 'Unlimited', sequence());
+    expect(name).toBe('DIRECT-AB-SM-A266M-Unlimited');
     expect(parseNetworkName(name).ok).toBe(true);
-    const long = generateNetworkName('Some Very Long Device Model Name XL', 'NextNet', sequence());
+    const long = generateNetworkName('Some Very Long Device Model Name XL', 'Unlimited', sequence());
     expect(parseNetworkName(long).ok).toBe(true);
   });
 });
@@ -65,7 +65,7 @@ describe('hotspot config', () => {
   });
 
   it('creates valid defaults', () => {
-    const config = createDefaultHotspotConfig('Pixel 9', 'NextNet', sequence());
+    const config = createDefaultHotspotConfig('Pixel 9', 'Unlimited', sequence());
     expect(validateHotspotConfig(config).ok).toBe(true);
     expect(config.band).toBe('auto');
   });

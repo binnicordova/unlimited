@@ -50,7 +50,7 @@ The native **proxy engine** (`modules/tether/.../proxy`) does not depend on the 
 ### Privacy and automation
 
 - **Zero friction:** no account, no ads, no tracking. Settings and lifetime usage are stored on the device (SQLite KV through Jotai `atomWithStorage`).
-- **Deep links:** `nextnet://start` and `nextnet://stop`, for shortcuts and automation apps.
+- **Deep links:** `unlimited://start` and `unlimited://stop`, for shortcuts and automation apps.
 
 ## 6.0.1: USB Tether
 

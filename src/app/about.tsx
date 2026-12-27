@@ -20,13 +20,13 @@ export default function AboutScreen() {
     <Screen title={t.about.title} back>
       <Section>
         <Text style={{ typography: 'headlineSmall' }} modifiers={[padding(16, 12, 16, 0)]}>
-          {`${APP_INFO.name} ${APP_INFO.version}`}
+          {`${t.appName} ${APP_INFO.version}`}
         </Text>
         <Hint>{t.about.privacy}</Hint>
         <StatRow>
-          <Stat label="Shared" value={formatBytes(usage.bytesDown + usage.bytesUp)} />
-          <Stat label="Sessions" value={String(usage.sessions)} />
-          <Stat label="Time" value={formatDuration(usage.sharedMs)} />
+          <Stat label={t.about.shared} value={formatBytes(usage.bytesDown + usage.bytesUp)} />
+          <Stat label={t.about.sessions} value={String(usage.sessions)} />
+          <Stat label={t.about.time} value={formatDuration(usage.sharedMs)} />
         </StatRow>
       </Section>
       <Section title={t.about.roadmap}>
@@ -34,8 +34,12 @@ export default function AboutScreen() {
           <NavRow
             key={item.kind}
             icon={transportIcon[item.kind]}
-            title={`${item.release} · ${item.title}`}
-            subtitle={shipped.has(item.kind) ? `${item.summary} · Available` : item.summary}
+            title={`${item.release} · ${t.transports[item.kind].title}`}
+            subtitle={
+              shipped.has(item.kind)
+                ? `${t.transports[item.kind].summary} · ${t.about.available}`
+                : t.transports[item.kind].summary
+            }
             enabled={shipped.has(item.kind)}
           />
         ))}

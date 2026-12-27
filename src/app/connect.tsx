@@ -48,11 +48,11 @@ export default function ConnectScreen() {
           <Column key={guide.id} modifiers={[fillMaxWidth()]}>
             <NavRow
               icon={deviceIcon[guide.kind]}
-              title={guide.title}
+              title={t.guides[guide.id].title}
               onPress={() => setOpen((current) => (current === guide.id ? null : guide.id))}
               trailing={<Text>{open === guide.id ? '−' : '+'}</Text>}
             />
-            {open === guide.id ? <Steps steps={guide.steps(context)} /> : null}
+            {open === guide.id ? <Steps steps={t.guides[guide.id].steps(context)} /> : null}
           </Column>
         ))}
       </Section>

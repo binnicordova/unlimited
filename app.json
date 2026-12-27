@@ -1,17 +1,17 @@
 {
   "expo": {
-    "name": "NextNet+",
-    "slug": "nextnet",
+    "name": "Unlimited",
+    "slug": "unlimited",
     "version": "6.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "nextnet",
+    "scheme": "unlimited",
     "userInterfaceStyle": "automatic",
     "platforms": [
       "android"
     ],
     "android": {
-      "package": "com.binnicordova.nextnet",
+      "package": "com.binnicordova.unlimited",
       "versionCode": 600,
       "adaptiveIcon": {
         "backgroundColor": "#0B1F3A",
@@ -39,7 +39,19 @@
             "minSdkVersion": 29
           }
         }
-      ]
+      ],
+      [
+        "expo-localization",
+        {
+          "supportedLocales": {
+            "android": [
+              "en",
+              "es"
+            ]
+          }
+        }
+      ],
+      "./plugins/with-release-signing"
     ],
     "experiments": {
       "typedRoutes": true,
@@ -52,9 +64,13 @@
         }
       },
       "eas": {
-        "projectId": "235683b5-2599-4ac4-9812-e84af1eee458"
+        "projectId": "9dab12f9-40c7-45ad-82d3-10c2d28c872c"
       }
     },
-    "owner": "llaapp"
+    "owner": "llaapp",
+    "locales": {
+      "en": "./locales/en.json",
+      "es": "./locales/es.json"
+    }
   }
 }

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="tether_channel_name">Hotspot status</string>
+  <string name="tether_channel_description">Shows while the Wi-Fi Direct hotspot is sharing your connection</string>
+  <string name="tether_starting">Starting Wi-Fi Direct hotspot…</string>
+  <plurals name="tether_running_devices">
+    <item quantity="one">Hotspot on · %d device</item>
+    <item quantity="other">Hotspot on · %d devices</item>
+  </plurals>
+  <string name="tether_running_waiting">Hotspot on · waiting for devices</string>
+  <string name="tether_details">Wi-Fi: %1$s\nPassword: %2$s\nProxy: %3$s\n%4$s</string>
+  <string name="tether_stop">Stop</string>
+</resources>
