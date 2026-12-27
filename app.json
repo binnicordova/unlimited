@@ -62,6 +62,9 @@
         "asyncRoutes": {
           "web": true
         }
+      },
+      "eas": {
+        "projectId": "9dab12f9-40c7-45ad-82d3-10c2d28c872c"
       }
     },
     "owner": "llaapp",
