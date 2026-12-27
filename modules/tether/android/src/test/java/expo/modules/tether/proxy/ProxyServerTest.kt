@@ -6,6 +6,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.io.ByteArrayInputStream
+import java.net.DatagramPacket
+import java.net.DatagramSocket
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
@@ -81,6 +83,90 @@ class ProxyServerTest {
       assertTrue(response, response.startsWith("HTTP/1.1 502"))
     } finally {
       unresolvable.close()
+    }
+  }
+
+  @Test
+  fun socks5TunnelsTcpConnect() {
+    Socket(InetAddress.getLoopbackAddress(), proxy.boundPort).use { socket ->
+      socket.soTimeout = 5_000
+      val out = socket.getOutputStream()
+      val input = socket.getInputStream()
+      out.write(byteArrayOf(5, 1, 0))
+      assertEquals(listOf<Byte>(5, 0), input.readNBytes(2).toList())
+      val host = "localhost".toByteArray()
+      val port = origin.localPort
+      out.write(byteArrayOf(5, 1, 0, 3, host.size.toByte()) + host + byteArrayOf((port shr 8).toByte(), port.toByte()))
+      val reply = input.readNBytes(10)
+      assertEquals("succeeded", 0, reply[1].toInt())
+      out.write("GET /socks HTTP/1.1\r\nHost: origin\r\nConnection: close\r\n\r\n".toByteArray())
+      val body = input.readBytes().toString(Charsets.ISO_8859_1)
+      assertTrue(body, body.contains("GET /socks HTTP/1.1"))
+    }
+  }
+
+  @Test
+  fun socks5RelaysUdpDatagrams() {
+    val loopback = InetAddress.getByName("127.0.0.1")
+    DatagramSocket(0, loopback).use { echo ->
+      echo.soTimeout = 5_000
+      Socket(loopback, proxy.boundPort).use { control ->
+        control.soTimeout = 5_000
+        val out = control.getOutputStream()
+        val input = control.getInputStream()
+        out.write(byteArrayOf(5, 1, 0))
+        assertEquals(listOf<Byte>(5, 0), input.readNBytes(2).toList())
+        out.write(byteArrayOf(5, 3, 0, 1, 0, 0, 0, 0, 0, 0))
+        val reply = input.readNBytes(10)
+        assertEquals(listOf<Byte>(5, 0, 0, 1, 127, 0, 0, 1), reply.take(8))
+        val relayPort = ((reply[8].toInt() and 0xFF) shl 8) or (reply[9].toInt() and 0xFF)
+
+        DatagramSocket(0, loopback).use { udp ->
+          udp.soTimeout = 5_000
+          val port = echo.localPort
+          val header = byteArrayOf(0, 0, 0, 1, 127, 0, 0, 1, (port shr 8).toByte(), port.toByte())
+          val fragment = header.copyOf().apply { this[2] = 1 } + "drop".toByteArray()
+          udp.send(DatagramPacket(fragment, fragment.size, loopback, relayPort))
+          val payloads = listOf("ping".toByteArray(), ByteArray(1400) { it.toByte() })
+          for (payload in payloads) {
+            val datagram = header + payload
+            udp.send(DatagramPacket(datagram, datagram.size, loopback, relayPort))
+            val packet = DatagramPacket(ByteArray(2048), 2048)
+            echo.receive(packet)
+            assertTrue(payload.contentEquals(packet.data.copyOf(packet.length)))
+            echo.send(packet)
+            val response = DatagramPacket(ByteArray(2048), 2048)
+            udp.receive(response)
+            assertEquals(relayPort, response.port)
+            assertTrue(datagram.contentEquals(response.data.copyOf(response.length)))
+          }
+          waitFor { proxy.registry.all().single().bytesDown == 1404L }
+          assertEquals(1404L, proxy.registry.all().single().bytesUp)
+        }
+      }
+    }
+    waitFor { proxy.registry.all().single().activeConnections == 0 }
+  }
+
+  @Test
+  fun socks5RejectsUnsupportedAuthentication() {
+    Socket(InetAddress.getLoopbackAddress(), proxy.boundPort).use { socket ->
+      socket.soTimeout = 5_000
+      socket.getOutputStream().write(byteArrayOf(5, 1, 2))
+      assertEquals(listOf<Byte>(5, -1), socket.getInputStream().readBytes().toList())
+    }
+  }
+
+  @Test
+  fun socks5RejectsUnsupportedCommands() {
+    Socket(InetAddress.getLoopbackAddress(), proxy.boundPort).use { socket ->
+      socket.soTimeout = 5_000
+      val out = socket.getOutputStream()
+      val input = socket.getInputStream()
+      out.write(byteArrayOf(5, 1, 0))
+      input.readNBytes(2)
+      out.write(byteArrayOf(5, 2, 0, 1, 127, 0, 0, 1, 0, 80)) // BIND
+      assertEquals(Socks5.REP_COMMAND_NOT_SUPPORTED, input.readNBytes(10)[1].toInt())
     }
   }
 

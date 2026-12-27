@@ -1,8 +1,13 @@
 package expo.modules.tether.proxy
 
 import java.io.Closeable
+import java.io.DataInputStream
 import java.io.IOException
+import java.io.InputStream
+import java.io.PushbackInputStream
 import java.net.ConnectException
+import java.net.DatagramPacket
+import java.net.DatagramSocket
 import java.net.Inet4Address
 import java.net.Inet6Address
 import java.net.InetAddress
@@ -38,6 +43,8 @@ enum class IpPreference {
  * - `CONNECT host:port` → TLS tunnel (HTTPS, WebSockets, anything over TCP).
  * - `GET http://host/...` → forwarded as an origin-form request.
  * - `GET /` (addressed to the proxy itself) → proxy auto-config (PAC) script.
+ * - SOCKS5 on the same port (first byte `0x05`): `CONNECT` for TCP and `UDP ASSOCIATE` for UDP,
+ *   so tools like tun2proxy can relay VPN datagrams as well as TCP streams.
  *
  * Only clients on private/local networks are served, so the proxy is never
  * reachable from the mobile network. Pure JVM: no Android dependency, unit-testable.
@@ -106,7 +113,12 @@ class ProxyServer(
     try {
       client.tcpNoDelay = true
       client.soTimeout = HEAD_TIMEOUT_MS
-      val head = HttpHead.read(client.getInputStream()) ?: return
+      val input = PushbackInputStream(client.getInputStream(), 1)
+      val first = input.read()
+      if (first < 0) return
+      input.unread(first)
+      if (first == Socks5.VERSION) return serveSocks(client, DataInputStream(input), stats)
+      val head = HttpHead.read(input) ?: return
       head.header("User-Agent")?.let(stats::observeUserAgent)
       stats.addUp(head.rawLength.toLong())
 
@@ -161,12 +173,17 @@ class ProxyServer(
     }
   }
 
-  private fun connect(target: HostPort): Socket {
+  /** Resolves [host], listing the preferred address family first. */
+  private fun orderedAddresses(host: String): List<InetAddress> {
     val preferred: (InetAddress) -> Boolean = when (ipPreference) {
       IpPreference.IPV4 -> { a -> a is Inet4Address }
       IpPreference.IPV6 -> { a -> a is Inet6Address }
     }
-    val candidates = resolver(target.host).sortedByDescending(preferred).take(MAX_ADDRESS_ATTEMPTS)
+    return resolver(host).sortedByDescending(preferred)
+  }
+
+  private fun connect(target: HostPort): Socket {
+    val candidates = orderedAddresses(target.host).take(MAX_ADDRESS_ATTEMPTS)
     var lastError: IOException = UnknownHostException(target.host)
     for (address in candidates) {
       val socket = Socket()
@@ -180,6 +197,130 @@ class ProxyServer(
       }
     }
     throw lastError
+  }
+
+  private fun serveSocks(client: Socket, input: DataInputStream, stats: ClientStats) {
+    val output = client.getOutputStream()
+    if (!Socks5.negotiate(input, output)) return
+    val request = try {
+      Socks5.readRequest(input)
+    } catch (e: Socks5Exception) {
+      return Socks5.reply(output, e.reply)
+    }
+    when (request.command) {
+      Socks5.CMD_CONNECT -> {
+        if (request.target.port == 0) return Socks5.reply(output, Socks5.REP_GENERAL_FAILURE)
+        val upstream = try {
+          connect(request.target)
+        } catch (e: UnknownHostException) {
+          return Socks5.reply(output, Socks5.REP_HOST_UNREACHABLE)
+        } catch (e: SocketTimeoutException) {
+          return Socks5.reply(output, Socks5.REP_HOST_UNREACHABLE)
+        } catch (e: ConnectException) {
+          return Socks5.reply(output, Socks5.REP_CONNECTION_REFUSED)
+        } catch (e: IOException) {
+          return Socks5.reply(output, Socks5.REP_GENERAL_FAILURE)
+        }
+        sockets += upstream
+        try {
+          Socks5.reply(output, Socks5.REP_SUCCEEDED, upstream.localAddress, upstream.localPort)
+          relay(client, upstream, stats, halfClose = true)
+        } finally {
+          upstream.closeQuietly()
+          sockets -= upstream
+        }
+      }
+      Socks5.CMD_UDP_ASSOCIATE -> associateUdp(client, input, request.target.port, stats)
+      else -> Socks5.reply(output, Socks5.REP_COMMAND_NOT_SUPPORTED)
+    }
+  }
+
+  /**
+   * UDP ASSOCIATE: relays the client's datagrams to the internet and the replies back, for as long
+   * as the TCP control connection stays open. The client-facing socket binds to the address the
+   * client reached us on; the other uses the phone's default network.
+   */
+  private fun associateUdp(client: Socket, control: InputStream, port: Int, stats: ClientStats) {
+    val output = client.getOutputStream()
+    DatagramSocket(InetSocketAddress(client.localAddress, 0)).use { local ->
+      DatagramSocket().use { remote ->
+        val association = UdpAssociation(local, remote, client.inetAddress, port, stats)
+        try {
+          executor.execute { association.upload() }
+          executor.execute { association.download() }
+        } catch (_: RejectedExecutionException) {
+          return Socks5.reply(output, Socks5.REP_GENERAL_FAILURE)
+        }
+        Socks5.reply(output, Socks5.REP_SUCCEEDED, client.localAddress, local.localPort)
+        client.soTimeout = POLL_TIMEOUT_MS
+        while (running.get()) {
+          try {
+            if (control.read() < 0) break
+          } catch (_: SocketTimeoutException) {
+            if (association.isIdle()) break
+          }
+        }
+      }
+    }
+  }
+
+  private inner class UdpAssociation(
+    val local: DatagramSocket,
+    val remote: DatagramSocket,
+    val clientAddress: InetAddress,
+    port: Int,
+    val stats: ClientStats,
+  ) {
+    @Volatile private var clientPort = port
+    @Volatile private var lastActivity = System.nanoTime()
+    private val peers = ConcurrentHashMap.newKeySet<InetSocketAddress>()
+
+    fun isIdle() = System.nanoTime() - lastActivity >= TimeUnit.MILLISECONDS.toNanos(IDLE_TIMEOUT_MS)
+
+    fun upload() = receive(local) { packet ->
+      if (packet.address != clientAddress || (clientPort != 0 && packet.port != clientPort)) return@receive
+      val udp = Socks5.parseUdp(packet.data, packet.length) ?: return@receive
+      val address = orderedAddresses(udp.target.host).firstOrNull() ?: return@receive
+      if (address.isAnyLocalAddress || address.isMulticastAddress || address.hostAddress == "255.255.255.255") {
+        return@receive
+      }
+      val peer = InetSocketAddress(address, udp.target.port)
+      if (peers.size >= MAX_UDP_PEERS && peer !in peers) return@receive
+      clientPort = packet.port
+      peers.add(peer)
+      val size = packet.length - udp.dataOffset
+      remote.send(DatagramPacket(packet.data, udp.dataOffset, size, peer))
+      stats.addUp(size.toLong())
+      lastActivity = System.nanoTime()
+    }
+
+    fun download() = receive(remote, Socks5.MAX_UDP_HEADER) { packet ->
+      if (InetSocketAddress(packet.address, packet.port) !in peers) return@receive
+      val header = Socks5.udpHeader(packet.address, packet.port)
+      val start = packet.offset - header.size
+      header.copyInto(packet.data, start)
+      local.send(DatagramPacket(packet.data, start, packet.length + header.size, clientAddress, clientPort))
+      stats.addDown(packet.length.toLong())
+      lastActivity = System.nanoTime()
+    }
+
+    private fun receive(socket: DatagramSocket, offset: Int = 0, forward: (DatagramPacket) -> Unit) {
+      val buffer = ByteArray(UDP_BUFFER_BYTES)
+      val packet = DatagramPacket(buffer, offset, buffer.size - offset)
+      while (!socket.isClosed) {
+        try {
+          packet.length = buffer.size - offset
+          socket.receive(packet)
+        } catch (_: IOException) {
+          return
+        }
+        try {
+          forward(packet)
+        } catch (_: IOException) {
+          // A failed lookup or send affects this datagram, not the whole association.
+        }
+      }
+    }
   }
 
   /**
@@ -283,6 +424,8 @@ class ProxyServer(
     private const val BACKLOG = 128
     private const val MAX_THREADS = 1024
     private const val BUFFER_BYTES = 32 * 1024
+    private const val UDP_BUFFER_BYTES = 64 * 1024
+    private const val MAX_UDP_PEERS = 128
     private const val MAX_ADDRESS_ATTEMPTS = 4
     const val HEAD_TIMEOUT_MS = 30_000
     const val CONNECT_TIMEOUT_MS = 12_000

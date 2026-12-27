@@ -49,7 +49,7 @@ src/
   ui/               Expo UI (Jetpack Compose) components, strings, icons, hooks
   composition.ts    composition root: the only file that knows concrete adapters
 modules/tether/     local Expo module (Kotlin)
-  proxy/            pure-JVM HTTP/HTTPS proxy engine + client registry (unit tested)
+  proxy/            pure-JVM HTTP/HTTPS + SOCKS5 proxy engine + client registry (unit tested)
   wifidirect/       WifiP2pManager group owner: create / observe / recover / remove
   core/             runtime state (StateFlow), notifications, locks
   TetherService     foreground service: lifecycle under a mutex, idle timer, stats ticker
@@ -104,7 +104,19 @@ The UI follows the phone's language, including Android's per-app language settin
 1. Join the Wi-Fi network shown in the app, or scan the QR code.
 2. Set the device's proxy to **Automatic** with `http://192.168.49.1:8000`, or **Manual** `192.168.49.1` port `8000`.
 
-Browsers and most apps follow the system proxy. Apps that ignore it, such as some games and VPNs, need the client mode planned for 6.0.2.
+Browsers and most apps follow the system proxy. For apps that ignore it, see the desktop setup below or the Android client mode planned for 6.0.2.
+
+### SOCKS5 for TCP and UDP
+
+The same port accepts SOCKS5 `CONNECT` for TCP and `UDP ASSOCIATE` for UDP. Like the HTTP proxy, it accepts local clients without authentication. Use it only on a trusted network. SOCKS5 fragmentation (`FRAG != 0`) is not supported.
+
+For a VPN such as Cato that uses UDP, the HTTP proxy setting alone isn't enough. With a build containing the native SOCKS5 changes, stop any existing [tun2proxy](https://github.com/tun2proxy/tun2proxy) instance and start it in SOCKS5 mode on the Mac. Adjust the address, port and Wi-Fi Direct subnet if needed:
+
+```bash
+sudo tun2proxy-bin --setup --proxy socks5://192.168.49.1:8000 --dns over-tcp --bypass 192.168.49.0/24
+```
+
+Keep this terminal open and connect the VPN. The subnet exclusion keeps the phone and its UDP relay reachable over Wi-Fi Direct. VPN clients that bind to the physical interface or replace the tunnel routes may still fail. Press Ctrl+C to stop tun2proxy.
 
 ## License
 
