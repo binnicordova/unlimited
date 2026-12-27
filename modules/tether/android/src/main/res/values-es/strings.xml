@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="tether_channel_name">Estado de la zona</string>
+  <string name="tether_channel_description">Se muestra mientras la zona Wi-Fi Direct comparte tu conexión</string>
+  <string name="tether_starting">Iniciando la zona Wi-Fi Direct…</string>
+  <plurals name="tether_running_devices">
+    <item quantity="one">Zona encendida · %d dispositivo</item>
+    <item quantity="many">Zona encendida · %d dispositivos</item>
+    <item quantity="other">Zona encendida · %d dispositivos</item>
+  </plurals>
+  <string name="tether_running_waiting">Zona encendida · esperando dispositivos</string>
+  <string name="tether_details">Wi-Fi: %1$s\nContraseña: %2$s\nProxy: %3$s\n%4$s</string>
+  <string name="tether_stop">Detener</string>
+</resources>

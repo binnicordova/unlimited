@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 
 import { startHotspotAtom } from '@/state/tethering';
 
-/** Deep link `nextnet://start`: turns the hotspot on (home-screen shortcuts, automation apps). */
+/** Deep link `unlimited://start`: turns the hotspot on (home-screen shortcuts, automation apps). */
 export default function StartLink() {
   const start = useSetAtom(startHotspotAtom);
   useEffect(() => {

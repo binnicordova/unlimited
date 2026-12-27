@@ -3,12 +3,12 @@ import { router } from 'expo-router';
 import { useAtomValue } from 'jotai';
 
 import { container } from '@/composition';
-import { APP_INFO } from '@/core/app-info';
 import { formatBytes } from '@/core/format';
 import { TRANSPORT_CATALOG } from '@/domain/tethering/transport';
 import { usageAtom } from '@/state/settings';
 import { Hint, NavRow, Section } from '@/ui/components/rows';
 import { Screen } from '@/ui/components/screen';
+import { UpdateNotice } from '@/ui/components/update-notice';
 import { DevicesSection, TrafficSection } from '@/ui/hotspot/devices-section';
 import { HotspotCard } from '@/ui/hotspot/hotspot-card';
 import { ErrorNotice, StopNotice } from '@/ui/hotspot/notices';
@@ -22,7 +22,7 @@ export default function HomeScreen() {
 
   return (
     <Screen
-      title={APP_INFO.name}
+      title={t.appName}
       actions={
         <>
           <IconButton onClick={() => router.push('/connect')}>
@@ -35,6 +35,7 @@ export default function HomeScreen() {
       }>
       <ErrorNotice />
       <StopNotice />
+      <UpdateNotice />
       <HotspotRestartRow />
       <HotspotCard />
       <TrafficSection />
@@ -58,8 +59,8 @@ export default function HomeScreen() {
           <NavRow
             key={item.kind}
             icon={transportIcon[item.kind]}
-            title={item.title}
-            subtitle={`${item.summary} · ${t.home.planned(item.release)}`}
+            title={t.transports[item.kind].title}
+            subtitle={`${t.transports[item.kind].summary} · ${t.home.planned(item.release)}`}
             enabled={false}
           />
         ))}

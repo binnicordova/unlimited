@@ -1,4 +1,4 @@
-# NextNet+ — agent guide
+# Unlimited — agent guide
 
 Android-first Expo SDK 58 app that shares mobile data over a Wi-Fi Direct group + local HTTP/HTTPS proxy.
 Read README.md (architecture) and ROADMAP.md (release plan) first.
@@ -9,7 +9,8 @@ Read README.md (architecture) and ROADMAP.md (release plan) first.
 - Functions, not classes: factories + closures (`makeStartTethering(deps)`), discriminated unions, `Result` for expected failures, branded value objects via smart constructors (`parseNetworkName`).
 - New connection-sharing methods are new adapters of the `TetherTransport` port (`src/domain/tethering/ports.ts`), registered in `src/composition.ts` — the only file that knows concrete adapters. Reuse `createTransportAtoms` for their state.
 - Persisted state uses `persistedAtom` (`src/infrastructure/storage/persisted-atom.ts`, SQLite KV); version the key when the shape changes.
-- All copy lives in `src/ui/strings.ts`; product identity in `src/core/app-info.ts` + `app.json`.
+- All copy lives in the i18n dictionaries `src/ui/i18n/en.ts` (source shape) and `src/ui/i18n/es.ts` (typed `Strings`), read through `t` from `src/ui/strings.ts`. Native copy goes in `modules/tether/.../res/values{,-es}/strings.xml`, and the app label in `locales/*.json`. Product identity is in `src/core/app-info.ts` + `app.json`.
+- Releases: merged PRs build a signed APK in GitHub Actions (`release.yml`). Never commit keystores. OTA updates go through `expo-updates` (see `app.config.ts`).
 - Native code lives in `modules/tether` (Kotlin). The proxy engine (`proxy/`) must stay pure JVM and covered by `ProxyServerTest`.
 - Never remove a Wi-Fi Direct group this app did not create, and bind the proxy port before touching Wi-Fi Direct.
 

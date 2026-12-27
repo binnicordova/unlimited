@@ -31,7 +31,7 @@ const sanitizeLabel = (label: string): string =>
     .replace(/-+/g, '-')
     .replace(/^-|-$/g, '');
 
-/** e.g. `DIRECT-k7-SM-A266M-NextNet`, trimmed to fit 32 bytes. */
+/** e.g. `DIRECT-k7-SM-A266M-Unlimited`, trimmed to fit 32 bytes. */
 export const generateNetworkName = (deviceLabel: string, suffix: string, random: RandomSource): NetworkName => {
   const head = `${NETWORK_NAME_PREFIX}${pick(ALPHANUMERIC, 2, random)}`;
   const tail = [sanitizeLabel(deviceLabel), sanitizeLabel(suffix)].filter(Boolean).join('-');

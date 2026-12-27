@@ -5,9 +5,9 @@ import Constants from 'expo-constants';
  * (name/slug/scheme/package); nothing else in the codebase hardcodes it.
  */
 export const APP_INFO = {
-  name: 'NextNet+',
+  name: 'Unlimited',
   /** Suffix of generated Wi-Fi Direct names: DIRECT-xy-<model>-<suffix>. */
-  ssidSuffix: 'NextNet',
+  ssidSuffix: 'Unlimited',
   version: Constants.expoConfig?.version ?? '6.0.0',
-  repositoryUrl: 'https://github.com/binnicordova/nextnet',
+  repositoryUrl: 'https://github.com/binnicordova/unlimited',
 } as const;

@@ -44,7 +44,7 @@ export function ErrorNotice() {
     <Notice
       tone="error"
       title={t.errors.title[error.code]}
-      message={error.message}
+      message={t.errors.message[error.code]}
       action={{ label: t.errors.remedy[remedy], onPress: remedies[remedy] }}
       onDismiss={dismiss}
     />

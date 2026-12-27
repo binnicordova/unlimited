@@ -1,4 +1,4 @@
-# NextNet+ 6.0.0
+# Unlimited 6.0.0 (Ilimitado)
 
 Share your Android phone's mobile data with any device, no root and no account. 6.0.0 ships the **Wi-Fi Direct Hotspot**. The phone becomes a Wi-Fi Direct group owner and runs a local HTTP/HTTPS proxy that guests use to reach the internet.
 
@@ -7,7 +7,7 @@ Share your Android phone's mobile data with any device, no root and no account. 
            (proxy or PAC: http://192.168.49.1:8000)
 ```
 
-It works as a drop-in for devices already set up for PdaNet 5.x: same subnet, port 8000 and PAC URL. NextNet+ is an independent project and is not affiliated with June Fabrics or PdaNet.
+It works as a drop-in for devices already set up for PdaNet 5.x: same subnet, port 8000 and PAC URL. Unlimited is an independent project and is not affiliated with June Fabrics or PdaNet.
 
 ## Features (6.0.0)
 
@@ -24,7 +24,7 @@ It works as a drop-in for devices already set up for PdaNet 5.x: same subnet, po
 
 **Setup and automation**
 - Step-by-step connection guides for iPhone/iPad, Mac, Windows, Android, Chromebook and Linux, filled in with your live values.
-- Deep links: `nextnet://start` and `nextnet://stop`.
+- Deep links: `unlimited://start` and `unlimited://stop`.
 
 **Privacy**
 - No login, no ads, no tracking. Everything is stored on the device.
@@ -81,7 +81,23 @@ npm test                                                 # domain + mapper tests
 cd android && ./gradlew :tether:testDebugUnitTest        # proxy engine tests (JVM)
 ```
 
-Release APK: `cd android && ./gradlew assembleRelease`, or in the cloud with `eas build -p android --profile preview`.
+Local release APK: `cd android && ./gradlew assembleRelease` (signed with the debug key unless the signing variables below are set).
+
+## Languages
+
+The UI follows the phone's language, including Android's per-app language setting. English and Spanish are supported, and the app is labeled "Unlimited" or "Ilimitado".
+
+- [`expo-localization`](https://docs.expo.dev/versions/latest/sdk/localization/) supplies the language (`getLocales()`), and its config plugin declares `en`/`es` to Android.
+- JS copy lives in `src/ui/i18n/en.ts` (the shape) and `src/ui/i18n/es.ts`, typed `Strings`, so a missing key fails the build.
+- The app name comes from `locales/*.json`, and notification text from `modules/tether/android/src/main/res/values*/strings.xml`.
+- If the language changes while the app is open, the app reloads.
+
+## Releases and over-the-air updates
+
+- **Every merged pull request** runs `.github/workflows/release.yml`. It checks, builds a signed APK (arm64 + armv7), and publishes it to [GitHub Releases](https://github.com/binnicordova/unlimited/releases) as `vX.Y.Z-build.N`. The `versionCode` grows with the build number, so each APK installs over the previous one.
+- **Signing:** CI reads the upload keystore from the repository secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. The `plugins/with-release-signing.js` config plugin wires them into Gradle during prebuild. Keep a backup of the keystore: without it, future APKs cannot update installed ones.
+- **Expo Updates:** `app.config.ts` turns on [`expo-updates`](https://docs.expo.dev/versions/latest/sdk/updates/) (channel `production`, runtime = native fingerprint) once `app.json` has an EAS project id. When an `EXPO_TOKEN` secret exists, the release workflow also publishes the JS as an update. Installed builds with the same native fingerprint download it in the background and offer a restart.
+- Pull requests run `.github/workflows/ci.yml`: typecheck, lint, Jest and the JVM proxy tests.
 
 ## How guests connect
 
