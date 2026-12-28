@@ -50,7 +50,7 @@ export const en = {
     settingsRow: 'Change WiFi name / password',
     settingsRowHint: 'Network, band, proxy port, idle timer',
     connectRow: 'How to connect a device',
-    connectRowHint: 'iPhone, iPad, Mac, Windows, Android, Chromebook',
+    connectRowHint: 'iPhone, iPad, Mac, Windows, Android, Chromebook, Linux',
     comingNext: 'Coming next',
     planned: (release: string) => `Planned · ${release}`,
     lifetime: (data: string, sessions: number) => `Shared ${data} in ${sessions} ${sessions === 1 ? 'session' : 'sessions'}`,
@@ -135,7 +135,12 @@ export const en = {
     title: 'Connect a device',
     intro:
       'Devices join the phone’s Wi-Fi Direct network and reach the internet through its proxy. Browsers and most apps follow the proxy setting.',
-    limitation: 'Apps that ignore system proxy settings (some games and VPNs) will not connect yet.',
+    basic: '1. Connect with Wi-Fi Direct',
+    optional: '2. Want the full Unlimited experience? (Optional)',
+    when: 'If an app ignores the system proxy, keep Wi-Fi Direct on and install ProxyBridge on the device joining this network.',
+    socks: ({ proxyHost, proxyPort }: GuideContext) =>
+      `Add a SOCKS5 proxy: host ${proxyHost}, port ${proxyPort}. Leave username and password blank. Save.`,
+    basicOnly: 'No native ProxyBridge setup for this platform. Only apps that use the system proxy will connect.',
   },
   about: {
     title: 'About',
@@ -157,6 +162,10 @@ export const en = {
   guides: {
     ios: {
       title: 'iPhone / iPad',
+      proxyBridge: {
+        install: 'On iOS 16+, use the TestFlight invitation on the official site, then open Proxies.',
+        rule: 'In Rules, keep Direct as the default and send the desired destination to your proxy. Turn on Status and approve the VPN. This can replace an active VPN.',
+      },
       steps: (c: GuideContext) => [
         `Settings › Wi-Fi › join “${c.networkName}” with the password “${c.passphrase}”.`,
         'Tap ⓘ next to the network › Configure Proxy › Automatic.',
@@ -166,6 +175,10 @@ export const en = {
     },
     mac: {
       title: 'Mac',
+      proxyBridge: {
+        install: 'Install the macOS .pkg, approve its network extension and configuration, then open Proxy › Proxy Settings › Add.',
+        rule: 'In Proxy › Proxy Rules, choose the app and set Action to your proxy. For Cato, use com.catonetworks.mac.CatoClient.CatoClientSysExtension, UDP only, with ProxyBridge DNS off. Save and reconnect the app.',
+      },
       steps: (c: GuideContext) => [
         `Join the Wi-Fi network “${c.networkName}” with the password “${c.passphrase}”.`,
         'System Settings › Wi-Fi › Details… next to the network › Proxies.',
@@ -175,6 +188,10 @@ export const en = {
     },
     windows: {
       title: 'Windows',
+      proxyBridge: {
+        install: 'Run the Windows installer as administrator. Open Proxy › Proxy Settings › Add.',
+        rule: 'In Proxy › Proxy Rules › Add, select the app’s .exe. Choose TCP, UDP or both, set Action to your proxy and save. Reopen the app and check Connections.',
+      },
       steps: (c: GuideContext) => [
         `Join the Wi-Fi network “${c.networkName}” with the password “${c.passphrase}”.`,
         'Settings › Network & internet › Proxy.',
@@ -184,6 +201,10 @@ export const en = {
     },
     android: {
       title: 'Android',
+      proxyBridge: {
+        install: 'On the other Android device (10+), follow the Google Play testing instructions, then open Proxies.',
+        rule: 'In Apps, select only the apps you need. Set Rules › Default action to Proxy. Turn on Status and approve the VPN. This can replace an active VPN.',
+      },
       steps: (c: GuideContext) => [
         `Join the Wi-Fi network “${c.networkName}” with the password “${c.passphrase}”. Tip: scan the join QR on this phone with the other phone’s camera.`,
         'Long-press the network › Modify network (or ⚙ › Advanced) › Proxy.',
@@ -192,21 +213,38 @@ export const en = {
     },
     chromeos: {
       title: 'Chromebook',
+      proxyBridge: null,
       steps: (c: GuideContext) => [
         `Join the Wi-Fi network “${c.networkName}” with the password “${c.passphrase}”.`,
         'Settings › Network › Wi-Fi › the network › Proxy.',
         `“Automatic proxy configuration” with ${c.pacUrl}, or “Manual” with ${c.proxyHost}:${c.proxyPort}.`,
       ],
     },
-    other: {
-      title: 'Linux, TVs, consoles',
+    linux: {
+      title: 'Linux',
+      proxyBridge: {
+        install: 'Install the Linux release for your CPU using setup.sh as root. Open ProxyBridgeGUI › Proxy › Proxy Settings › Add.',
+        rule: 'In Proxy › Proxy Rules › Add, enter the exact process name (case-sensitive). Choose TCP, UDP or both, set Action to your proxy and save. Restart the app and check Connections.',
+      },
       steps: (c: GuideContext) => [
         `Join the Wi-Fi network “${c.networkName}” with the password “${c.passphrase}”.`,
         `Set the HTTP and HTTPS proxy to ${c.proxyHost} port ${c.proxyPort} in the device's network settings.`,
         `Linux shell: export http_proxy=http://${c.proxyHost}:${c.proxyPort} https_proxy=http://${c.proxyHost}:${c.proxyPort}`,
       ],
     },
-  } satisfies Record<GuideId, { title: string; steps: (c: GuideContext) => string[] }>,
+    other: {
+      title: 'TVs and consoles',
+      proxyBridge: null,
+      steps: (c: GuideContext) => [
+        `Join “${c.networkName}” with the password “${c.passphrase}”.`,
+        `If supported, set the HTTP and HTTPS proxy to ${c.proxyHost}, port ${c.proxyPort}.`,
+      ],
+    },
+  } satisfies Record<GuideId, {
+    title: string;
+    steps: (c: GuideContext) => string[];
+    proxyBridge: { install: string; rule: string } | null;
+  }>,
   deviceKinds: {
     iphone: 'iPhone',
     ipad: 'iPad',

@@ -75,6 +75,6 @@ The native **proxy engine** (`modules/tether/.../proxy`) does not depend on the 
 - Quick Settings tile and a home-screen widget: one-tap on and off.
 - Disconnect a device with `WifiP2pManager.removeClient` (API 33+), plus per-device data caps.
 - WPA3/R2 compatibility mode and the 6 GHz band (API 36 `setPccModeConnectionType`, `GROUP_OWNER_BAND_6GHZ`).
-- A SOCKS5 listener in the engine, so desktop clients can route all traffic.
+- [x] SOCKS5 on the existing proxy port (`CONNECT` and `UDP ASSOCIATE`).
 - Android 17 (targetSdk 37): the `ACCESS_LOCAL_NETWORK` runtime permission for inbound LAN connections.
 - "Hide tether usage" research. Header normalization is possible without root; TTL changes are not.

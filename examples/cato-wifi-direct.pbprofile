@@ -1,0 +1,24 @@
+{
+  "name": "Cato UDP over Unlimited Wi-Fi Direct",
+  "dnsEnabled": false,
+  "proxyConfigs": [
+    {
+      "id": "unlimited",
+      "name": "Unlimited Wi-Fi Direct",
+      "type": "socks5",
+      "host": "192.168.49.1",
+      "port": 8000,
+      "sendDomain": false
+    }
+  ],
+  "proxyRules": [
+    {
+      "processNames": "com.catonetworks.mac.CatoClient.CatoClientSysExtension",
+      "targetHosts": "*",
+      "targetPorts": "*",
+      "protocol": "UDP",
+      "action": "unlimited",
+      "enabled": true
+    }
+  ]
+}

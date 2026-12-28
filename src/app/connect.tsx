@@ -1,16 +1,17 @@
 import { Column, Text, useMaterialColors } from '@expo/ui/jetpack-compose';
-import { fillMaxWidth, padding } from '@expo/ui/jetpack-compose/modifiers';
+import { clickable, fillMaxWidth, padding } from '@expo/ui/jetpack-compose/modifiers';
 import { useAtomValue } from 'jotai';
 import { useState } from 'react';
+import { Linking } from 'react-native';
 
 import { DEFAULT_PROXY_SETTINGS, pacUrl } from '@/domain/proxy/proxy-settings';
 import { isRunning } from '@/domain/tethering/session';
 import { hotspotConfigAtom, proxySettingsAtom } from '@/state/settings';
 import { wifiDirect } from '@/state/tethering';
-import { CONNECT_GUIDES, type GuideContext } from '@/ui/connect-guides';
+import { CONNECT_GUIDES, PROXYBRIDGE_DOWNLOAD, type GuideContext, type GuideId } from '@/ui/connect-guides';
 import { Hint, NavRow, Section } from '@/ui/components/rows';
 import { Screen } from '@/ui/components/screen';
-import { deviceIcon, icons } from '@/ui/icons';
+import { deviceIcon } from '@/ui/icons';
 import { t } from '@/ui/strings';
 
 const WIFI_DIRECT_OWNER = '192.168.49.1';
@@ -52,26 +53,40 @@ export default function ConnectScreen() {
               onPress={() => setOpen((current) => (current === guide.id ? null : guide.id))}
               trailing={<Text>{open === guide.id ? '−' : '+'}</Text>}
             />
-            {open === guide.id ? <Steps steps={t.guides[guide.id].steps(context)} /> : null}
+            {open === guide.id ? <Steps id={guide.id} context={context} /> : null}
           </Column>
         ))}
-      </Section>
-      <Section>
-        <NavRow icon={icons.info} title={t.connect.limitation} />
       </Section>
     </Screen>
   );
 }
 
-function Steps({ steps }: { steps: string[] }) {
+function Steps({ id, context }: { id: GuideId; context: GuideContext }) {
   const colors = useMaterialColors();
+  const guide = t.guides[id];
+  const bridge = guide.proxyBridge;
   return (
     <Column verticalArrangement={{ spacedBy: 8 }} modifiers={[fillMaxWidth(), padding(56, 0, 16, 12)]}>
-      {steps.map((step, index) => (
+      <Text style={{ typography: 'titleSmall' }} color={colors.primary}>{t.connect.basic}</Text>
+      {guide.steps(context).map((step) => (
         <Text key={step} style={{ typography: 'bodyMedium' }} color={colors.onSurface}>
-          {`${index + 1}. ${step}`}
+          {`• ${step}`}
         </Text>
       ))}
+      {bridge ? (
+        <>
+          <Text style={{ typography: 'titleSmall' }} color={colors.primary}>{t.connect.optional}</Text>
+          <Text style={{ typography: 'bodyMedium' }}>{t.connect.when}</Text>
+          <Text style={{ typography: 'bodyMedium' }}>{bridge.install}</Text>
+          <Text color={colors.primary} modifiers={[clickable(() => void Linking.openURL(PROXYBRIDGE_DOWNLOAD))]}>
+            {PROXYBRIDGE_DOWNLOAD}
+          </Text>
+          <Text style={{ typography: 'bodyMedium' }}>{t.connect.socks(context)}</Text>
+          <Text style={{ typography: 'bodyMedium' }}>{bridge.rule}</Text>
+        </>
+      ) : (
+        <Text style={{ typography: 'bodySmall' }} color={colors.onSurfaceVariant}>{t.connect.basicOnly}</Text>
+      )}
     </Column>
   );
 }

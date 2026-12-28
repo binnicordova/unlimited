@@ -1,6 +1,6 @@
 # Unlimited 6.0.0 (Ilimitado)
 
-Share your Android phone's mobile data with any device, no root and no account. 6.0.0 ships the **Wi-Fi Direct Hotspot**. The phone becomes a Wi-Fi Direct group owner and runs a local HTTP/HTTPS proxy that guests use to reach the internet.
+Share your Android phone's mobile data with any device, no root and no account. The **Wi-Fi Direct Hotspot** runs a local HTTP/HTTPS and SOCKS5 proxy that guests use to reach the internet.
 
 ```
  laptop / tablet / TV ──Wi-Fi Direct──▶ phone 192.168.49.1 ──proxy :8000──▶ mobile data ──▶ internet
@@ -49,7 +49,7 @@ src/
   ui/               Expo UI (Jetpack Compose) components, strings, icons, hooks
   composition.ts    composition root: the only file that knows concrete adapters
 modules/tether/     local Expo module (Kotlin)
-  proxy/            pure-JVM HTTP/HTTPS proxy engine + client registry (unit tested)
+  proxy/            pure-JVM HTTP/HTTPS + SOCKS5 proxy engine + client registry (unit tested)
   wifidirect/       WifiP2pManager group owner: create / observe / recover / remove
   core/             runtime state (StateFlow), notifications, locks
   TetherService     foreground service: lifecycle under a mutex, idle timer, stats ticker
@@ -101,10 +101,38 @@ The UI follows the phone's language, including Android's per-app language settin
 
 ## How guests connect
 
-1. Join the Wi-Fi network shown in the app, or scan the QR code.
-2. Set the device's proxy to **Automatic** with `http://192.168.49.1:8000`, or **Manual** `192.168.49.1` port `8000`.
+### 1. Connect with Wi-Fi Direct
 
-Browsers and most apps follow the system proxy. Apps that ignore it, such as some games and VPNs, need the client mode planned for 6.0.2.
+Join the network shown in Unlimited or scan its QR code. On the joining device, set the proxy to **Automatic** using the PAC URL, or **Manual** using the host and port shown in Unlimited. The defaults are `http://192.168.49.1:8000` and `192.168.49.1` port `8000`. Open a website to check connectivity. If your apps work, you're done.
+
+### 2. Want the full Unlimited experience? Install ProxyBridge (optional)
+
+Some apps ignore the system proxy or need UDP. **Keep Wi-Fi Direct and your working proxy settings on.** Install [ProxyBridge](https://proxybridge.interceptsuite.com/download/) on the **joining device**, not the phone sharing the connection.
+
+In ProxyBridge, add a **SOCKS5** proxy with the same host and port as step 1. Leave credentials blank. Use only a trusted network: the proxy does not require authentication. On desktops, use **Proxy → Proxy Settings → Add** and **Proxy → Proxy Rules → Add**. On mobile, use **Proxies** and **Rules**.
+
+| Guest OS | Install and configure |
+| --- | --- |
+| [macOS](https://proxybridge.interceptsuite.com/docs/installation-macos/) | Run the `.pkg`. Approve the network extension in System Settings and allow the network configuration. Add a rule for the app's bundle ID, choose TCP, UDP or both, and set **Action** to your SOCKS5 proxy. For Cato, see below. |
+| [Windows](https://proxybridge.interceptsuite.com/docs/installation-windows/) | Run the `.exe` installer as administrator. In **Applications**, choose the target `.exe`, select its protocol and set **Action** to your proxy. |
+| [Linux](https://proxybridge.interceptsuite.com/docs/installation-linux/) | Check kernel, BTF and cgroup v2 support. Verify and extract the release for your CPU, run `sudo ./setup.sh`, then launch `ProxyBridgeGUI` as your user. Enter the case-sensitive process name, select its protocol and set **Action** to your proxy. |
+| [Android](https://proxybridge.interceptsuite.com/docs/installation-android/) | Follow the Google Play testing instructions. Choose only the apps you need in **Apps**, set **Default action** to **Proxy**, then enable **Status** and approve the VPN prompt. |
+| [iPhone / iPad](https://proxybridge.interceptsuite.com/docs/installation-ios/) | Install via the official TestFlight invitation. Keep the default **Direct**, add a destination rule with action **Proxy**, then enable **Status** and approve the VPN prompt. Rules match destinations, not apps. |
+| Chromebook, TVs, consoles | No native ProxyBridge setup documented. Use step 1 for apps that honor the system proxy. |
+
+Reopen the selected app and check **Connections** on desktop. On mobile, ProxyBridge uses the device's VPN connection and may replace an existing VPN. The Cato configuration below is for macOS only. To return to basic access, disable the rule or stop ProxyBridge, not Wi-Fi Direct.
+
+#### Cato on macOS
+
+With the ProxyBridge installer above, quit its GUI and run this from the repository root. First edit the [example profile](examples/cato-wifi-direct.pbprofile) if your host or port differs. Approve the extension and network configuration if prompted.
+
+```bash
+/Applications/ProxyBridge.app/Contents/MacOS/ProxyBridge --cli --profile - < examples/cato-wifi-direct.pbprofile
+```
+
+The profile routes only **UDP** from `com.catonetworks.mac.CatoClient.CatoClientSysExtension` through Unlimited. ProxyBridge DNS is off. Keep the terminal open, connect Cato and check that bytes increase in both directions with `scutil --nc statistics "Cato Networks VPN"`. Press Ctrl+C to stop the profile. This worked with Cato 6.6.0 and ProxyBridge 4.3.0 on macOS 14.3.1.
+
+Unlimited supports SOCKS5 `CONNECT` for TCP and `UDP ASSOCIATE` for UDP on the existing port. SOCKS5 fragmentation (`FRAG != 0`) is not supported.
 
 ## License
 
