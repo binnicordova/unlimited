@@ -101,6 +101,17 @@ The UI follows the phone's language, including Android's per-app language settin
 
 ## How guests connect
 
+### Cato and other VPNs that use Wi-Fi directly
+
+1. In Unlimited, choose **Hotspot for VPNs**. Stop Wi-Fi Direct if it is running (this disconnects its guests), then select **Open hotspot settings**.
+2. Enable Android's Wi-Fi hotspot. Use the name and password shown by Android, not the Unlimited QR code. This requires a plan that allows tethering and may incur data charges.
+3. On the Mac, stop `tun2proxy`, join the Android hotspot and use automatic IP and DNS. Remove only proxy/PAC settings you added for Unlimited. Leave managed network settings in place.
+4. Connect Cato. Check that it stays connected for at least two minutes, that sent and received byte counts increase, and that an authorized resource opens.
+
+Android routes the traffic and controls this hotspot. Turn it off in Android Settings, not with Unlimited's Wi-Fi Direct switch. On Android 16+ Unlimited can display Wi-Fi tethering status, not internet or VPN reachability. If the carrier blocks tethering, this option cannot provide a route.
+
+### Wi-Fi Direct with the Unlimited proxy
+
 1. Join the Wi-Fi network shown in the app, or scan the QR code.
 2. Set the device's proxy to **Automatic** with `http://192.168.49.1:8000`, or **Manual** `192.168.49.1` port `8000`.
 
@@ -110,7 +121,7 @@ Browsers and most apps follow the system proxy. For apps that ignore it, see the
 
 The same port accepts SOCKS5 `CONNECT` for TCP and `UDP ASSOCIATE` for UDP. Like the HTTP proxy, it accepts local clients without authentication. Use it only on a trusted network. SOCKS5 fragmentation (`FRAG != 0`) is not supported.
 
-For a VPN such as Cato that uses UDP, the HTTP proxy setting alone isn't enough. With a build containing the native SOCKS5 changes, stop any existing [tun2proxy](https://github.com/tun2proxy/tun2proxy) instance and start it in SOCKS5 mode on the Mac. Adjust the address, port and Wi-Fi Direct subnet if needed:
+For apps that follow the Mac's routing table, the SOCKS5 relay can carry UDP as well as TCP. Cato's VPN traffic stayed on the physical Wi-Fi interface in our tests, so use the Android hotspot instructions above for Cato. For other apps, stop any existing [tun2proxy](https://github.com/tun2proxy/tun2proxy) instance and start it in SOCKS5 mode. Adjust the address, port and Wi-Fi Direct subnet if needed:
 
 ```bash
 sudo tun2proxy-bin --setup --proxy socks5://192.168.49.1:8000 --dns over-tcp --bypass 192.168.49.0/24

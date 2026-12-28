@@ -18,11 +18,13 @@ import expo.modules.tether.core.StopReason
 import expo.modules.tether.core.TetherError
 import expo.modules.tether.core.TetherRuntime
 import expo.modules.tether.core.TetherState
+import expo.modules.tether.core.observeWifiTethering
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -43,6 +45,7 @@ class TetherModule : Module() {
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
   private var stateJob: Job? = null
   private var statsJob: Job? = null
+  private var hotspotJob: Job? = null
 
   private val context: Context
     get() = appContext.reactContext?.applicationContext ?: throw Exceptions.ReactContextLost()
@@ -50,8 +53,22 @@ class TetherModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("Tether")
 
-    Events(EVENT_STATE, EVENT_STATS)
+    Events(EVENT_STATE, EVENT_STATS, EVENT_HOTSPOT)
 
+    OnStartObserving(EVENT_HOTSPOT) {
+      hotspotJob?.cancel()
+      if (Build.VERSION.SDK_INT >= 36) {
+        hotspotJob = scope.launch {
+          observeWifiTethering(context)
+            .catch { sendEvent(EVENT_HOTSPOT, mapOf("active" to null)) }
+            .collect { sendEvent(EVENT_HOTSPOT, mapOf("active" to it)) }
+        }
+      }
+    }
+    OnStopObserving(EVENT_HOTSPOT) {
+      hotspotJob?.cancel()
+      hotspotJob = null
+    }
     OnStartObserving(EVENT_STATE) {
       stateJob?.cancel()
       stateJob = scope.launch { TetherRuntime.state.collect { sendEvent(EVENT_STATE, it.toMap()) } }
@@ -130,6 +147,7 @@ class TetherModule : Module() {
   companion object {
     private const val EVENT_STATE = "onStateChange"
     private const val EVENT_STATS = "onStatsChange"
+    private const val EVENT_HOTSPOT = "onSystemHotspotChange"
     private const val START_TIMEOUT_MS = 30_000L
     private const val STOP_TIMEOUT_MS = 10_000L
   }

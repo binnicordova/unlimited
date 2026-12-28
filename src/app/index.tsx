@@ -42,6 +42,12 @@ export default function HomeScreen() {
       <DevicesSection />
       <Section>
         <NavRow
+          icon={icons.wifi}
+          title={t.vpn.title}
+          subtitle={t.vpn.summary}
+          onPress={() => router.push('/vpn')}
+        />
+        <NavRow
           icon={icons.settings}
           title={t.home.settingsRow}
           subtitle={t.home.settingsRowHint}

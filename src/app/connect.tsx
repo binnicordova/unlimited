@@ -1,5 +1,6 @@
 import { Column, Text, useMaterialColors } from '@expo/ui/jetpack-compose';
 import { fillMaxWidth, padding } from '@expo/ui/jetpack-compose/modifiers';
+import { router } from 'expo-router';
 import { useAtomValue } from 'jotai';
 import { useState } from 'react';
 
@@ -57,7 +58,12 @@ export default function ConnectScreen() {
         ))}
       </Section>
       <Section>
-        <NavRow icon={icons.info} title={t.connect.limitation} />
+        <NavRow
+          icon={icons.wifi}
+          title={t.vpn.title}
+          subtitle={t.connect.limitation}
+          onPress={() => router.push('/vpn')}
+        />
       </Section>
     </Screen>
   );

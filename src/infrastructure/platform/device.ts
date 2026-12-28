@@ -3,7 +3,7 @@ import * as Crypto from 'expo-crypto';
 import * as Device from 'expo-device';
 import { Linking } from 'react-native';
 
-import type { RandomSource } from '@/core/brand';
+import type { RandomSource, Unsubscribe } from '@/core/brand';
 import type { TetherNativeModule } from '@modules/tether';
 
 export const cryptoRandom: RandomSource = (size) => Crypto.getRandomBytes(size);
@@ -14,6 +14,8 @@ export const deviceLabel = (): string => Device.modelName ?? Device.deviceName ?
 export const copyToClipboard = (text: string) => Clipboard.setStringAsync(text).then(() => undefined);
 
 export type SystemSettings = {
+  openHotspotSettings(): Promise<void>;
+  onHotspotChange(listener: (active: boolean | null) => void): Unsubscribe;
   openWifiPanel(): Promise<void>;
   openBatteryOptimization(): Promise<void>;
   openAppSettings(): Promise<void>;
@@ -21,6 +23,14 @@ export type SystemSettings = {
 };
 
 export const createSystemSettings = (native: TetherNativeModule | null): SystemSettings => ({
+  openHotspotSettings: () =>
+    Linking.sendIntent('com.android.settings.WIFI_TETHER_SETTINGS')
+      .catch(() => Linking.sendIntent('android.settings.TETHER_SETTINGS'))
+      .catch(() => Linking.sendIntent('android.settings.WIRELESS_SETTINGS')),
+  onHotspotChange(listener) {
+    const subscription = native?.addListener('onSystemHotspotChange', ({ active }) => listener(active));
+    return () => subscription?.remove();
+  },
   openWifiPanel: () =>
     Linking.sendIntent('android.settings.panel.action.WIFI').catch(() =>
       Linking.sendIntent('android.settings.WIFI_SETTINGS'),
