@@ -103,10 +103,14 @@ The UI follows the phone's language, including Android's per-app language settin
 
 ### Cato and other VPNs that use Wi-Fi directly
 
-1. In Unlimited, choose **Hotspot for VPNs**. Stop Wi-Fi Direct if it is running (this disconnects its guests), then select **Open hotspot settings**.
+**Keep Wi-Fi Direct on if the proxy is your only internet access.** Switching hotspots disconnects every guest. The VPN screen cannot stop Wi-Fi Direct and hides the settings shortcut while a session is active or changing.
+
+1. Only with a backup connection and Wi-Fi Direct off, save your current network and proxy settings. In Unlimited, choose **Hotspot for VPNs** → **Open hotspot settings**.
 2. Enable Android's Wi-Fi hotspot. Use the name and password shown by Android, not the Unlimited QR code. This requires a plan that allows tethering and may incur data charges.
 3. On the Mac, stop `tun2proxy`, join the Android hotspot and use automatic IP and DNS. Remove only proxy/PAC settings you added for Unlimited. Leave managed network settings in place.
-4. Connect Cato. Check that it stays connected for at least two minutes, that sent and received byte counts increase, and that an authorized resource opens.
+4. Check internet access on the new network before trying Cato. If it works, connect Cato and confirm it stays connected for at least two minutes, sent and received byte counts increase, and an authorized resource opens.
+
+**To restore access:** turn off Android’s mobile hotspot, restart Wi-Fi Direct in Unlimited, rejoin its network, and restore the saved settings and the automatic proxy URL shown by Unlimited.
 
 Android routes the traffic and controls this hotspot. Turn it off in Android Settings, not with Unlimited's Wi-Fi Direct switch. On Android 16+ Unlimited can display Wi-Fi tethering status, not internet or VPN reachability. If the carrier blocks tethering, this option cannot provide a route.
 

@@ -4,6 +4,7 @@ import * as Device from 'expo-device';
 import { Linking } from 'react-native';
 
 import type { RandomSource, Unsubscribe } from '@/core/brand';
+import { canSwitchToSystemHotspot } from '@/domain/tethering/session';
 import type { TetherNativeModule } from '@modules/tether';
 
 export const cryptoRandom: RandomSource = (size) => Crypto.getRandomBytes(size);
@@ -23,10 +24,13 @@ export type SystemSettings = {
 };
 
 export const createSystemSettings = (native: TetherNativeModule | null): SystemSettings => ({
-  openHotspotSettings: () =>
-    Linking.sendIntent('com.android.settings.WIFI_TETHER_SETTINGS')
+  async openHotspotSettings() {
+    // A deep link can start Wi-Fi Direct after the screen rendered.
+    if (native && !canSwitchToSystemHotspot(native.getState().status)) return;
+    await Linking.sendIntent('com.android.settings.WIFI_TETHER_SETTINGS')
       .catch(() => Linking.sendIntent('android.settings.TETHER_SETTINGS'))
-      .catch(() => Linking.sendIntent('android.settings.WIRELESS_SETTINGS')),
+      .catch(() => Linking.sendIntent('android.settings.WIRELESS_SETTINGS'));
+  },
   onHotspotChange(listener) {
     const subscription = native?.addListener('onSystemHotspotChange', ({ active }) => listener(active));
     return () => subscription?.remove();
