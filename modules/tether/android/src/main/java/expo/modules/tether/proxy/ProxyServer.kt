@@ -43,8 +43,7 @@ enum class IpPreference {
  * - `CONNECT host:port` → TLS tunnel (HTTPS, WebSockets, anything over TCP).
  * - `GET http://host/...` → forwarded as an origin-form request.
  * - `GET /` (addressed to the proxy itself) → proxy auto-config (PAC) script.
- * - SOCKS5 on the same port (first byte `0x05`): `CONNECT` for TCP and `UDP ASSOCIATE` for UDP,
- *   so tools like tun2proxy can relay VPN datagrams as well as TCP streams.
+ * - SOCKS5 on the same port (first byte `0x05`): `CONNECT` for TCP and `UDP ASSOCIATE` for UDP.
  *
  * Only clients on private/local networks are served, so the proxy is never
  * reachable from the mobile network. Pure JVM: no Android dependency, unit-testable.

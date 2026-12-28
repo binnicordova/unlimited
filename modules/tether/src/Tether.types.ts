@@ -78,7 +78,6 @@ export type WifiDirectStartOptions = {
 };
 
 export type TetherModuleEvents = {
-  onSystemHotspotChange: (status: { active: boolean | null }) => void;
   onStateChange: (state: NativeTetherState) => void;
   onStatsChange: (stats: NativeTetherStats) => void;
 };

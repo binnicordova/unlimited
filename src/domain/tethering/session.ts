@@ -37,7 +37,6 @@ export type Session =
   | { status: 'failed'; transport: TransportKind; error: TetherError };
 
 export type SessionStatus = Session['status'];
-export const canSwitchToSystemHotspot = (status: SessionStatus) => status === 'idle' || status === 'failed';
 export type RunningSession = Extract<Session, { status: 'running' }>;
 
 export const IDLE_SESSION: Session = { status: 'idle', lastSession: null };
